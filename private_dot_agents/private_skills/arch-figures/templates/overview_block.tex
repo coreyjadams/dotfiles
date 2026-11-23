@@ -1,0 +1,90 @@
+% TEMPLATE: (a) the model, (b) one repeated block, joined by dashed zoom lines.
+% Replace the node labels; add or delete rows; keep the structure. Build: ./render.sh overview_block
+% Roles: base = standard part, hi = the point of the figure, blk = the repeated unit.
+\input{preamble.tex}
+\begin{tikzpicture}
+
+% ================= (a) overview =================
+\begin{scope}
+  % inputs: a name, and its shape in grey underneath
+  \node[io] (in1) at (0,6.3) {context\\[-2pt]\shape{$M{\times}d_c$}};
+  \node[io] (in2) at (3.2,6.3) {input\\[-2pt]\shape{$N{\times}d_x$}};
+
+  \node[hi]   (enc) at (0,5.0) {encoder};
+  \node[base] (emb) at (3.2,5.0) {embed};
+  \node[hub]  (C)   at (0,3.8) {$C$};
+  \node[blk]  (B1)  at (3.2,2.8) {block};
+  \node[blk]  (B2)  at (3.2,1.85) {block};
+  \node       (dots) at (3.2,1.15) {$\vdots$};
+  \node[blk]  (BL)  at (3.2,0.4) {block};
+  \node[base] (head) at (3.2,-0.55) {head};
+  \node[io]   (out) at (3.2,-1.5) {output};
+
+  \draw[main] (in1) -- (enc);
+  \draw[main] (in2) -- (emb);
+  \draw[feed] (enc) -- (C);
+  \draw[main] (emb) -- node[shp, right] {$N{\times}d$} (B1);
+  \draw[main] (B1) -- (B2);
+  \draw[main, -] (B2) -- (dots);
+  \draw[main] (dots) -- (BL);
+  \draw[main] (BL) -- (head);
+  \draw[main] (head) -- (out);
+  \node[font=\scriptsize, anchor=west] at ($(dots.east)+(0.1,0)$) {$\times L$};
+
+  % a context that feeds every block: one thick bus, one arrow per block
+  \draw[line width=1.6pt, accentline] (C.south) -- (C.south |- BL);
+  \foreach \b in {B1,B2,BL} \draw[feed] (C.south |- \b) -- (\b.west);
+
+  % callouts: only for what the caption refers to
+  \node[num] at ($(enc.north east)+(0.05,0.05)$) {1};
+  \node[num] at ($(C.south)+(-0.25,-0.45)$) {2};
+\end{scope}
+
+% ================= (b) the block =================
+\begin{scope}[xshift=8.4cm, yshift=-0.6cm, node distance=3.2mm]
+  \node[io] (bin) at (0,7.0) {$\mathbf{x}^{(\ell)}$};
+  \node[base, below=9mm of bin] (n1) {norm};
+  \node[base, below=of n1] (sa) {self-attn};
+  \node[hi, below=of sa] (ca) {cross-attn};
+  \node[plus, below=2.5mm of ca] (r1) {$+$};
+  \node[base, below=2.5mm of r1] (ff) {norm + MLP};
+  \node[plus, below=2.5mm of ff] (r2) {$+$};
+  \node[io, below=8mm of r2] (bout) {$\mathbf{x}^{(\ell+1)}$};
+  \node[shp, anchor=west] at (bin.east) {$N{\times}d$};
+
+  \draw[main] (bin) -- (n1);
+  \draw[main] (n1) -- (sa);
+  \draw[main] (sa) -- (ca);
+  \draw[main] (ca) -- (r1);
+  \draw[main] (r1) -- (ff);
+  \draw[main] (ff) -- (r2);
+  \draw[main] (r2) -- (bout);
+  % residual paths
+  \coordinate (skip) at ($(sa.west)+(-0.6,0)$);
+  \coordinate (s0) at ($(n1.north)+(0,0.3)$);
+  \draw[main] (s0) -| (skip) |- (r1);
+  \draw[main] ($(r1)!0.5!(ff)$) -| (skip |- r2) -- (r2);
+
+  \coordinate (pad) at ($(ca.east)+(0.9,0)$);
+  \begin{scope}[on background layer]
+    \node[draw=blkline, line width=0.7pt, rounded corners=4pt, fill=blkfill,
+          fit=(s0)(n1)(r2)(skip)(pad), inner sep=4pt] (bbox) {};
+  \end{scope}
+  % what enters the block from outside
+  \node[hub] (C2) at ($(bbox.east |- ca)+(0.8,0)$) {$C$};
+  \draw[feed] (C2) -- node[above=1pt, tok, font=\scriptsize, pos=0.6] {$K,V$} (ca);
+
+  % legend: three entries at most
+  \node[base, minimum width=4mm, minimum height=3mm, anchor=south west] (l1) at ($(bbox.south east)+(0.15,0.2)$) {};
+  \node[anchor=west, font=\scriptsize] at (l1.east) {standard};
+  \node[hi, minimum width=4mm, minimum height=3mm, below=1.5mm of l1] (l2) {};
+  \node[anchor=west, font=\scriptsize] at (l2.east) {new};
+\end{scope}
+
+\coordinate (titleY) at ($(in1.north)+(0,0.3)$);
+\node[panel] at (enc.west |- titleY) {(a) model};
+\node[panel] at (bbox.west |- titleY) {(b) block};
+\draw[zoom, blkline] (B2.north east) -- (bbox.north west);
+\draw[zoom, blkline] (B2.south east) -- (bbox.south west);
+\end{tikzpicture}
+\end{document}

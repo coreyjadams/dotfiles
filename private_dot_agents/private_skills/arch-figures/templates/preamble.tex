@@ -1,0 +1,41 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage{times}
+\usepackage{amsmath,amssymb}
+\pagecolor{white}  % opaque page, so PNG previews are not transparent
+\usetikzlibrary{positioning,fit,calc,arrows.meta,backgrounds,shadows}
+
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{accent}{HTML}{76B900}    \definecolor{accentline}{HTML}{4E7A00}  \definecolor{accentfill}{HTML}{EEF6DD}
+\definecolor{blkline}{HTML}{6B4E9B}   \definecolor{blkfill}{HTML}{F1ECF8}
+\definecolor{mutefill}{HTML}{F2F2F2}
+\definecolor{numfill}{HTML}{E07B00}
+
+% Roles: base = standard part; hi = the point of the figure; blk = the repeated unit;
+%        side = a secondary stream; group = a named sub-module drawn as one box.
+\tikzset{
+  >={Stealth[length=4pt]},
+  every node/.style={font=\footnotesize},
+  base/.style={draw=ink, rounded corners=2pt, fill=white, minimum height=6mm, minimum width=13mm, align=center, inner sep=2pt},
+  side/.style={base, draw=accentline, line width=0.7pt},
+  hi/.style={base, draw=accentline, fill=accent!25, line width=0.7pt},
+  blk/.style={base, draw=blkline, fill=blkfill, line width=0.7pt, minimum width=14mm},
+  group/.style={base, draw=accentline, fill=accentfill, line width=0.7pt, minimum width=24mm, minimum height=9mm},
+  stack/.style={side, double copy shadow={shadow xshift=2.5pt, shadow yshift=2.5pt, draw=accentline, fill=white}},
+  io/.style={align=center, inner sep=1pt},
+  shp/.style={font=\scriptsize, text=gray!55!black, inner sep=1pt},
+  tok/.style={io, text=accentline},
+  main/.style={->, line width=0.7pt, draw=ink},
+  feed/.style={->, line width=1.1pt, draw=accentline},
+  third/.style={->, line width=1.1pt, draw=blkline},
+  zoom/.style={densely dashed, line width=0.5pt},
+  num/.style={circle, fill=numfill, text=white, font=\scriptsize\bfseries, inner sep=0.6pt, minimum size=3.4mm},
+  hub/.style={circle, fill=accent, text=white, font=\normalsize\bfseries, minimum size=7mm},
+  hubB/.style={hub, fill=blkline},
+  plus/.style={circle, draw, fill=white, inner sep=0pt, minimum size=3.5mm},
+  band/.style={rounded corners=5pt, draw=none},
+  lane/.style={font=\scriptsize\bfseries, anchor=south},
+  panel/.style={font=\small\bfseries, anchor=base west, yshift=4pt},
+}
+\newcommand{\shape}[1]{{\color{gray!55!black}\scriptsize #1}}
+
+\begin{document}

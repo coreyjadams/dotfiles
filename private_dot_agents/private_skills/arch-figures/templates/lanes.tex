@@ -1,0 +1,59 @@
+% TEMPLATE: token sets (streams) that exchange information, one shaded lane each.
+% Use for encoder/decoder pairs, two-tower models, latent bottlenecks, multi-scale levels.
+% Every exchange is a horizontal arrow from the source lane's line (a dot) to a box in the reading lane.
+% For two lanes, delete lane M. Build: ./render.sh lanes
+\input{preamble.tex}
+% lane centres and half-width
+\def\xA{0} \def\xM{4.3} \def\xB{8.6} \def\hw{1.6}
+\begin{tikzpicture}
+  \node[io] (inA) at (\xA,5.6) {stream A\\[-2pt]\shape{$M{\times}d$}};
+  \node[io] (inB) at (\xB,5.6) {stream B\\[-2pt]\shape{$N{\times}d$}};
+  \node[side] (eA) at (\xA,4.4) {embed};
+  \node[base] (eB) at (\xB,4.4) {embed};
+  \node[hubB] (M) at (\xM,3.2) {$Z$};
+
+  % one layer: M gathers from both sides, then both sides read M
+  \node[blk] (g) at (\xM,2.0) {gather};
+  \node[side, minimum width=15mm] (rA) at (\xA,0.8) {read};
+  \node[base, minimum width=15mm] (rB) at (\xB,0.8) {read};
+  \node (dA) at (\xA,-0.2) {$\vdots$};
+  \node (dM) at (\xM,-0.2) {$\vdots$};
+  \node (dB) at (\xB,-0.2) {$\vdots$};
+  \node[base] (head) at (\xB,-1.5) {head};
+  \node[io] (out) at (\xB,-2.4) {output};
+
+  % each lane's own line, top to bottom
+  \draw[main] (inA) -- (eA);   \draw[feed] (eA) -- (rA);   \draw[feed] (rA) -- (dA);
+  \draw[main] (inB) -- (eB);   \draw[main] (eB) -- (rB);   \draw[main] (rB) -- (dB);
+  \draw[third] (M) -- (g);     \draw[third] (g) -- (dM);
+  \draw[main] (dB) -- (head);  \draw[main] (head) -- (out);
+
+  % exchanges between lanes: dot on the source line, arrow into the reader
+  \draw[feed]  (\xA,2.0) -- node[above, tok, font=\scriptsize] {all $M$} (g);
+  \draw[main]  (\xB,2.0) -- node[above, font=\scriptsize] {all $N$} (g);
+  \draw[third] (\xM,0.8) -- (rA);
+  \draw[third] (\xM,0.8) -- (rB);
+  \fill[accentline] (\xA,2.0) circle (1.6pt);
+  \fill[ink] (\xB,2.0) circle (1.3pt);
+  \fill[blkline]  (\xM,0.8) circle (1.6pt);
+
+  % the repeated unit
+  \node[draw=blkline, densely dashed, line width=0.6pt, rounded corners=3pt,
+        fit={(\xA-\hw+0.15,2.5) (\xB+\hw-0.15,0.3)}, inner sep=0pt] (lay) {};
+  \node[font=\scriptsize, text=blkline, anchor=east] at ($(lay.west)+(-0.05,0)$) {$\times L$};
+
+  % lanes: bands behind, names at the bottom
+  \begin{scope}[on background layer]
+    \fill[band, accentfill]  (\xA-\hw,5.0) rectangle (\xA+\hw,-0.95);
+    \fill[band, blkfill] (\xM-\hw,3.9) rectangle (\xM+\hw,-0.95);
+    \fill[band, mutefill]    (\xB-\hw,5.0) rectangle (\xB+\hw,-0.95);
+  \end{scope}
+  \node[lane, text=accentline]        at (\xA,-0.9) {stream A};
+  \node[lane, text=blkline]      at (\xM,-0.9) {latents};
+  \node[lane, text=gray!40!black, anchor=south east] at (\xB-0.1,-0.9) {stream B};
+
+  \node[num] at ($(g.north west)+(-0.05,0.05)$) {1};
+  \node[num] at ($(rA.north west)+(-0.05,0.05)$) {2};
+  \node[num] at ($(rB.north east)+(0.05,0.05)$) {2};
+\end{tikzpicture}
+\end{document}
