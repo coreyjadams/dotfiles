@@ -189,10 +189,8 @@ export default class PiBoard extends View {
         .cursor_pointer()
         .hover((el) => el.bg(t.hover))
         .on_click((e, cx) => {
-          if (e.click_count === 2) {
-            if (!byMachine) this.rename(g);
-            return; // the first click of the pair already folded/unfolded
-          }
+          // A double-click renames; its second click undoes the fold its first one made.
+          if (e.click_count === 2 && !byMachine) this.rename(g);
           open ? this.folded.add(id) : this.folded.delete(id);
           localStorage.setItem("pi-board.folded", JSON.stringify([...this.folded]));
           cx.notify();
@@ -207,7 +205,7 @@ export default class PiBoard extends View {
     };
 
     const modeTab = (mode, text) =>
-      div().id(`mode-${mode}`).px(6).py(1).rounded(4).cursor_pointer()
+      div().id(`mode-${mode}`).flex_none().px(6).py(1).rounded(4).cursor_pointer()
         .text_color(this.mode === mode ? t.foreground : t.dim)
         .when(this.mode === mode, (el) => el.bg(t.hover))
         .on_click((_e, cx) => { this.mode = mode; localStorage.setItem("pi-board.mode", mode); cx.notify(); })
@@ -217,9 +215,10 @@ export default class PiBoard extends View {
       .size_full().bg(t.chrome).p(6).gap(1).text_size(12.5)
       .overflow_y_scrollbar()
       .child(h_flex().px(6).pb(6).gap(2).items_center().text_size(11)
-        .child(div().flex_1().text_color(t.dim).child("pi tasks"))
-        .when(spend > 0, (el) => el.child(div().mr(4).text_color(t.muted).child(money(spend))))
-        .child(div().id("new-agent").px(6).py(1).mr(4).rounded(4).cursor_pointer().text_color(t.dim)
+        // Only the title gives way in a narrow sidebar; the controls stay whole.
+        .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child("pi tasks"))
+        .when(spend > 0, (el) => el.child(div().flex_none().mr(4).text_color(t.muted).child(`$${Math.round(spend)}`)))
+        .child(div().id("new-agent").flex_none().px(6).py(1).mr(4).rounded(4).cursor_pointer().text_color(t.dim)
           .hover((el) => el.bg(t.hover).text_color(t.foreground))
           .tooltip("New agent (cmd-shift-a)")
           .on_click(() => run("mod.open", { name: "herd-launcher" }))

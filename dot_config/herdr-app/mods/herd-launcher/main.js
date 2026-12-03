@@ -94,6 +94,7 @@ export default class HerdLauncher extends View {
   }
 
   start(cx) {
+    if (this.busy) return; // Enter twice would start two agents
     const gaps = missing(this.kind, this.values, this.machine);
     if (gaps.length) { this.error = `needs: ${gaps.join(", ")}`; cx.notify(); return; }
     this.busy = true;

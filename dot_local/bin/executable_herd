@@ -37,7 +37,8 @@ pi_args=()
 use_machine() {
     machine=$1
     if [ "$machine" = local ]; then machine=""; return; fi
-    hc machine ls --json | grep -q "\"name\":\"$machine\"" || die "no Herdr machine '$machine' (hc machine ls)"
+    # Not a pipe: under pipefail, grep -q leaving early can fail hc with SIGPIPE.
+    grep -q "\"name\":\"$machine\"" <<<"$(hc machine ls --json)" || die "no Herdr machine '$machine' (hc machine ls)"
     hc exec --on "$machine" test -d .local/share/pi-ext/extensions/slurm-guard ||
         die "$machine has no pi-ext (slurm-guard, /review); run sync-logins $machine first"
 }

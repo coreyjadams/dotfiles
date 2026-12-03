@@ -5,7 +5,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, checking } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -54,7 +54,7 @@ export default class Spaces extends View {
     this.busy = {}; // pane -> an agent working or a program in front of its shell
     this.ready = {}; // machine -> its layout was readable at the last look
     this.at = {}; // space -> its where() at the last look
-    this.watching = new Set(); // local repos' git folders
+    this.watching = new Map(); // local repos' git folders -> their pending watch
     // Spaces made while this runs wait (at most a moment) for their git, so a
     // worktree appears under its repo instead of jumping there.
     this.shown = new Set(spaces().map((s) => s.id));
@@ -63,11 +63,12 @@ export default class Spaces extends View {
     this.over = null;
     this.machines = [];
     this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]"));
+    this.health = JSON.parse(localStorage.getItem("machines.health") ?? "{}");
+    if (checking()) return; // `herdr-app check` runs init for real: no hc, ssh or git from there
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
     // Setup health per machine (null = this computer), from each machine's own
     // `login-health` (git remotes + npm as the reference). Badge only when stale.
-    this.health = JSON.parse(localStorage.getItem("machines.health") ?? "{}");
     cx.timer.after(5000, cx => this.refreshHealth(cx));
     cx.timer.every(30 * 60000, cx => this.refreshHealth(cx));
     // `git status` walks the whole tree, on another machine a process there:
@@ -109,7 +110,7 @@ export default class Spaces extends View {
       if (ready && this.ready[m.name] === false) for (const k of keys) if (JSON.parse(k)[0] === m.name) due.add(k);
       this.ready[m.name] = ready;
     }
-    if (window().active) {
+    if (window()?.active) {
       for (const k of keys) {
         const asks = this.git[k] || this.unsure.has(k);
         if (asks && !this.folded.has(JSON.parse(k)[0]) && now - (this.checked[k] ?? 0) > FALLBACK) due.add(k);
@@ -175,7 +176,8 @@ export default class Spaces extends View {
         for (const key of keys) await this.check(key, cx);
       }
       const used = new Set(Object.values(this.git).filter(Boolean).map((g) => JSON.parse(g.repo)).filter(([on]) => !on).map(([, repo]) => repo));
-      for (const repo of this.watching) if (!used.has(repo)) this.watching.delete(repo);
+      // cancel(): an abandoned watch would wake later and run beside a new one for the same repo.
+      for (const [repo, pending] of this.watching) if (!used.has(repo)) { this.watching.delete(repo); pending?.cancel(); }
       this.refreshing = false;
       cx.notify();
     });
@@ -221,11 +223,13 @@ export default class Spaces extends View {
 
   watch(repo, cx) {
     if (this.watching.has(repo)) return;
-    this.watching.add(repo);
+    this.watching.set(repo, null);
     cx.spawn(async (cx) => {
       try {
         while (this.watching.has(repo)) {
-          await watchFolder(repo);
+          const pending = watchFolder(repo);
+          this.watching.set(repo, pending);
+          await pending;
           const mine = JSON.stringify([null, repo]);
           if (this.watching.has(repo)) this.refreshGit(Object.keys(this.git).filter((k) => this.git[k]?.repo === mine), cx);
         }
@@ -291,12 +295,12 @@ export default class Spaces extends View {
           .when(Boolean(this.badge(m, t)), el => el.child(this.badge(m, t)))
           .when(!connected, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
           .when(connected, el => el.child(div().id(`machine-add-${m ?? "local"}`).flex_none().px(4).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
-            .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", m ? { machine: m } : {}); }).child("+")))
+            .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child("+")))
           .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
           .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()));
       const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(8).gap(7).items_center().rounded(7)
         .text_size(12).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
-        .on_click(() => run("space.new", m ? { machine: m } : {}))
+        .on_click(() => run("space.new", { machine: m ?? "" }))
         .child(svg("mods/workspace-chrome/plus.svg").size(12)).when(!collapsed, el => el.child("New space there"));
       return [head, ...(folded ? [] : mine.length ? mine.map(draw) : [loading(m) ? loadingRow(m) : empty])];
     });
@@ -355,11 +359,17 @@ export default class Spaces extends View {
         this.pressed = i;
         this.over = i;
       })
+      // The drop line follows the pointer, within the pressed space's machine only (space.move stays there).
+      .on_mouse_move((_e, cx) => {
+        if (this.pressed === null) return;
+        const over = (spaces()[this.pressed]?.machine ?? null) === (w.machine ?? null) ? i : null;
+        if (this.over !== over) { this.over = over; cx.notify(); }
+      })
       .on_mouse_up("left", (_e, cx) => {
-        const from = this.pressed;
-        this.pressed = null;
-        if (from !== null && from !== i) run("space.move", { id: spaces()[from].id, index: i + 1 });
-        else run("space.select", { id: w.id });
+        const from = this.pressed, over = this.over;
+        this.pressed = this.over = null;
+        if (from !== null && from !== i && over === i) run("space.move", { id: spaces()[from].id, index: i + 1 });
+        else if (from === i) run("space.select", { id: w.id });
         cx.notify();
       })
       .on_mouse_down("right", () => this.menu(w))

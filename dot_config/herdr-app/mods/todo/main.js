@@ -110,14 +110,15 @@ export function newId(text) {
 export function link(text, id, machine, name, file) {
   const lines = text.split("\n");
   const at = lines.findIndex((l) => ITEM.test(l) && l.match(ID)?.[1] === id);
-  if (at < 0) return text;
+  // A path LINK can't read back would never count as recorded: record() would add it every 5 s.
+  if (at < 0 || !/^\S+$/.test(file)) return text;
   let end = at + 1;
   while (end < lines.length && LINK.test(lines[end])) {
     if (lines[end].match(LINK)[3] === file) return text;
     end++;
   }
   const indent = lines[at].match(/^\s*/)[0] + "  ";
-  lines.splice(end, 0, `${indent}- pi ${machine} "${name.replace(/"/g, "'")}" ${file}`);
+  lines.splice(end, 0, `${indent}- pi ${machine} "${name.replace(/"/g, "'").replace(/\s+/g, " ")}" ${file}`);
   return lines.join("\n");
 }
 
@@ -221,14 +222,16 @@ export default class Todo extends View {
     }, cx);
   }
 
-  openSession(l, live) {
+  openSession(l, live, project) {
     if (live) {
       const a = agents().find((x) => x.address === live.address);
       return a ? run("pane.focus", { pane: a.pane }) : run("terminal.peek", { terminal: live.address });
     }
     const machine = l.machine === "local" ? null : l.machine;
     const argv = ["bash", "-lc", 'export PATH=$HOME/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$PATH; exec pi --session "$1"', "pi", l.file];
-    const space = spaces().find((s) => (s.machine ?? null) === machine);
+    // Back into its project's space on that machine; else the first space there.
+    const there = spaces().filter((s) => (s.machine ?? null) === machine);
+    const space = there.find((s) => s.name.toLowerCase() === project?.toLowerCase()) ?? there[0];
     if (space) run("tab.new", { space: space.id, name: l.name.slice(0, 24), argv });
     else run("space.new", { ...(machine ? { machine } : {}), tab: l.name.slice(0, 24), argv });
   }
@@ -280,7 +283,7 @@ export default class Todo extends View {
       .hover((s) => s.border_color(t.accent))
       .on_click((_e, cx) => this.write((txt) => toggle(txt, it.line), cx));
 
-    const sessionRow = (it, l) => {
+    const sessionRow = (project, l) => {
       const s = live.find((x) => x.file === l.file);
       const dot = s?.status === "working"
         ? svg("mods/workspace-chrome/spinner.svg").size(10).flex_none().text_color(t.working).spin(900)
@@ -288,7 +291,7 @@ export default class Todo extends View {
       return h_flex().id(`ln-${l.line}`).h(20).pl(29).pr(8).gap(6).items_center().flex_none().text_size(11.5).cursor_pointer()
         .hover((el) => el.bg(t.hover))
         .tooltip(s ? `${s.status} · click to show` : `finished · click to reopen on ${l.machine}`)
-        .on_click(() => this.openSession(l, s))
+        .on_click(() => this.openSession(l, s, project))
         .child(dot)
         .child(div().flex_1().min_w(0).truncate().text_color(s ? t.muted : t.dim).child(s?.task ?? l.name))
         .when(Boolean(s?.cost), (el) => el.child(div().text_size(10.5).text_color(t.dim).child(`$${s.cost.toFixed(2)}`)))
@@ -299,7 +302,7 @@ export default class Todo extends View {
           .child("×"));
     };
 
-    const item = (it) => {
+    const item = (it, project) => {
       const row = h_flex().id(`it-${it.line}`).px(8).py(3).gap(8).items_start().flex_none().rounded(6)
         .hover((el) => el.bg(t.hover))
         .on_mouse_down("right", () => it.id && openOverlay({ mod: "todo", kind: "popup", width: 280, props: { attach: { id: it.id, text: it.text } } }))
@@ -311,7 +314,7 @@ export default class Todo extends View {
           .tooltip(`start an agent for this (in pi: /todo link ${it.id}; right-click to attach a running one)`)
           .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "herd-launcher", kind: "dialog", width: 560, props: { todo: it.id } }); })
           .child(`^${it.id}`)));
-      return [row, ...(it.done ? [] : it.links.map((l) => sessionRow(it, l)))];
+      return [row, ...(it.done ? [] : it.links.map((l) => sessionRow(project, l)))];
     };
 
     const group = (g) => {
@@ -331,7 +334,7 @@ export default class Todo extends View {
         .child(svg(`mods/workspace-chrome/chevron-${isOpen ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim))
         .child(div().flex_1().truncate().font_semibold().text_color(key === shownSpace ? t.accent : t.foreground).child(g.project))
         .child(div().text_size(10.5).text_color(t.dim).child(String(g.items.filter((i) => !i.done).length)));
-      return isOpen ? [head, ...items.flatMap(item)] : [head];
+      return isOpen ? [head, ...items.flatMap((it) => item(it, g.project))] : [head];
     };
 
     const tool = (id, text, tip, action) => div().id(id).px(5).rounded(4).cursor_pointer().text_color(t.dim)
