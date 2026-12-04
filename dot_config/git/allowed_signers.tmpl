@@ -1,0 +1,11 @@
+{{- /* Lets `git log --show-signature` verify this machine's own commits. Same key
+       choice as dot_gitconfig.tmpl. */ -}}
+{{- $signingKey := "" -}}
+{{- if hasKey . "signing_key" -}}
+{{-   $signingKey = .signing_key -}}
+{{- else if stat (joinPath .chezmoi.homeDir ".ssh" "id_ed25519.pub") -}}
+{{-   $signingKey = joinPath .chezmoi.homeDir ".ssh" "id_ed25519.pub" -}}
+{{- end -}}
+{{- if $signingKey -}}
+6619961+coreyjadams@users.noreply.github.com {{ include $signingKey | trim }}
+{{ end -}}
