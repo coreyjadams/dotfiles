@@ -42,6 +42,7 @@ This single command:
 5. Installs all tools declared in aqua.yaml (gh, micro, etc.)
 6. Installs standalone tools not in aqua's registry (hf, Claude Code, pi, Herdr)
 7. Deploys personal agent skills to `~/.agents/skills/` (symlinked into `~/.claude/skills/`) and registers the personal pi package
+8. Deploys the pi `remote-gate` extension (`~/.pi/agent/extensions/`): pushes, PR/CI changes and uploads need a Yes in a dialog
 
 ## How it works
 
