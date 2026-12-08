@@ -68,6 +68,8 @@ harmlessly; add the machine from the Mac instead, which copies `hc` over ssh:
 updates every Herdr machine: `chezmoi update`, `pi update --all` and
 `hc machine update`, in parallel, with a summary table and logs in
 `~/.local/state/sync-logins/`.
+Every machine also updates itself daily at 09:30 from cron (`sync-logins local`
+then `hc update`; installed by `run_onchange_after_10-self-update-cron.sh`).
 `login-health` (on every machine) prints one JSON line: chezmoi and pi-ext
 behind/ahead/dirty against their own git remotes, and pi against npm's latest.
 No machine is the source of truth. The Herdr `my-spaces` mod runs it on each
