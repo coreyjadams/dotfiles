@@ -5,8 +5,10 @@ description: Read or update Corey's to-do list (~/todo/todo.md, shown in Herdr's
 
 # To-do list
 
-The list is `~/todo/todo.md` on the computer running Herdr. Herdr's "to do" panel
-shows it live, so edit the file and the panel follows.
+The list is `~/ctx/todo/todo.md` (`~/todo` links to it), in the shared notes repo
+(see the `ctx` skill), so it is the same list on every machine. Herdr's "to do"
+panel shows it live, so edit the file and the panel follows. Run
+`~/ctx/bin/sync` before reading and after editing.
 
 ```markdown
 ## QMC
@@ -35,4 +37,4 @@ shows it live, so edit the file and the panel follows.
   unless asked.
 - Edit with exact text replacement, not a full rewrite: the panel writes the
   same file.
-- On a cluster there is no list: tell him the item to add instead.
+- If `~/ctx` is not cloned on this machine, tell him the item to add instead.
